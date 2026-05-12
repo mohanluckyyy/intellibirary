@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Book": {
+      "title": "Book",
+      "description": "Represents a book in the library system.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "isbn": { "type": "string" },
+        "category": { "type": "string" },
+        "totalCopies": { "type": "number" },
+        "availableCopies": { "type": "number" },
+        "coverUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "publishedYear": { "type": "number" }
+      },
+      "required": ["title", "author", "isbn", "category"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Represents a student profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "membershipType": { "type": "string" },
+        "fineAmount": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "name", "email"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Tracks book issues and returns.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "issueDate": { "type": "string", "format": "date-time" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "returnDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["issued", "returned", "overdue"] },
+        "fine": { "type": "number" }
+      },
+      "required": ["bookId", "studentId", "issueDate", "dueDate", "status"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": "Book",
+      "description": "Collection of books available in the library."
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Profiles of students registered in the system."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "History of all book issue and return events."
+    },
+    "/digital_resources/{resourceId}": {
+      "schema": {
+        "title": "DigitalResource",
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "type": { "type": "string" },
+          "url": { "type": "string" },
+          "category": { "type": "string" }
+        }
+      },
+      "description": "Links to digital assets like PDFs and e-books."
+    }
+  }
+}

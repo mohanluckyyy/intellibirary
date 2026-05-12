@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Global Denial ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.email == 'veesammallarao3@gmail.com');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'veesammallarao3@gmail.com'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Books Collection ---
+    match /books/{bookId} {
+      function isValidBook(data) {
+        return data.title is string && data.title.size() <= 200 &&
+               data.author is string && data.author.size() <= 200 &&
+               data.isbn is string && data.isbn.size() <= 20;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidBook(incoming());
+      allow update: if isAdmin() && isValidBook(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // --- Students Collection ---
+    match /students/{studentId} {
+      function isValidStudent(data) {
+        return data.userId is string && data.name is string && data.email is string;
+      }
+
+      allow get: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.email == request.auth.token.email));
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.email == request.auth.token.email));
+      allow create: if isSignedIn() && (isOwner(incoming().userId) || incoming().email == request.auth.token.email) && isValidStudent(incoming());
+      allow update: if (isAdmin() || isOwner(existing().userId)) && isValidStudent(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // --- Transactions Collection ---
+    match /transactions/{transactionId} {
+      function isValidTransaction(data) {
+        return data.bookId is string && data.studentId is string && data.status in ['issued', 'returned', 'overdue'];
+      }
+
+      allow get: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isSignedIn() && (isAdmin() || (isOwner(incoming().studentId) && exists(/databases/$(database)/documents/books/$(incoming().bookId))));
+      allow update: if isAdmin() && isValidTransaction(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // --- Digital Resources ---
+    match /digital_resources/{resourceId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    
+    // --- Admins (Bootstrap) ---
+    match /admins/{userId} {
+      allow read: if isSignedIn();
+      // Only set manually or via secure process
+      allow write: if false;
+    }
+  }
+}
